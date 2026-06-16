@@ -1,11 +1,14 @@
 from rest_framework import serializers
 from .models import Payment, PaymentPlan
-from accounts.models import User
+from accounts.serializers import UserSerializer
 from clients.models import Client
 from subscription.serializers import SubscriptionSerializer
+from clients.serializers import ClientSerializer
 
 class PaymentSerializer(serializers.ModelSerializer):
     subscription_details = SubscriptionSerializer(source='subscription', read_only=True)
+    client_details = ClientSerializer(source='client', read_only=True)
+    agent_details = UserSerializer(source='agent', read_only=True)
     
     class Meta:
         model = Payment

@@ -1,6 +1,7 @@
 from django.db import models
 from accounts.models import User
 from clients.models import Client
+from subscription.models import Subscription
 import uuid
 
 class Payment(models.Model):
@@ -22,6 +23,7 @@ class Payment(models.Model):
     
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     agent = models.ForeignKey(User, on_delete=models.CASCADE, related_name='added_by')
+    subscription = models.ForeignKey(Subscription, on_delete=models.CASCADE, related_name='subs', blank=True, null=True)
     reference = models.CharField(max_length=100)
     amount = models.IntegerField(blank=True, null=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='paid')

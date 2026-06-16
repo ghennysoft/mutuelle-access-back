@@ -1,6 +1,9 @@
 from rest_framework import viewsets, permissions, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from .models import Payment, PaymentPlan
+from clients.models import Client
+from rest_framework.views import APIView
+from rest_framework.response import Response
 from .serializers import PaymentSerializer, PaymentPlanSerializer
 
 class PaymentViewSet(viewsets.ModelViewSet):
@@ -17,9 +20,29 @@ class PaymentViewSet(viewsets.ModelViewSet):
         if user.role in ['admin', 'manager']:
             return Payment.objects.all()
         elif user.role == 'agent':
-            return Payment.objects.filter(client__agent=user)
+            return Payment.objects.filter(client__created_by=user)  # <-- corriger ici
         else:
             return Payment.objects.filter(client__user=user)
+
+
+
+class PaymentAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get(self, request, client):
+        payments = Payment.objects.all()
+        serializer = PaymentSerializer(payments, many=True)
+        return Response(serializer.data)
+
+
+class PaymentView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get(self, request, client):
+        clientId = Client.objects.get(id=client)
+        payments = Payment.objects.filter(client=clientId.unique_id)
+        serializer = PaymentSerializer(payments, many=True)
+        return Response(serializer.data)
 
 
 class PaymentPlanViewSet(viewsets.ModelViewSet):

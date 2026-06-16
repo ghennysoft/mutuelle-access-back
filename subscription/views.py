@@ -3,6 +3,7 @@ from rest_framework import viewsets, permissions, filters
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from django.db.models import Q
+from rest_framework.views import APIView
 from .models import Subscription, Package
 from .serializers import SubscriptionSerializer, PackageSerializer
 
@@ -16,7 +17,7 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
     search_fields = ['client__first_name', 'client__last_name', 'unique_id']
     # ordering_fields = ['registration_date', 'activation_date', 'user__first_name']
     
-    def get_queryset(self):
+    def get_queryset(self): 
         user = self.request.user
         if user.role in ['admin', 'manager']:
             return Subscription.objects.all()
@@ -40,6 +41,37 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
         
         serializer = self.get_serializer(subscriptions, many=True)
         return Response(serializer.data)
+
+
+class SubscriptionView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get(self, request, client):
+        subscriptions = Subscription.objects.get(client=client)
+        serializer = SubscriptionSerializer(subscriptions)
+        return Response(serializer.data)
+    
+    # def post(self, request):
+    #     serializer = SubscriptionSerializer(data=request.data)
+    #     if serializer.is_valid():
+    #         user = serializer.validated_data['user']
+    #         refresh = RefreshToken.for_user(user)
+            
+    #         user_data = SubscriptionSerializer(user).data
+            
+    #         return Response({
+    #             'user': user_data,
+    #             'refresh': str(refresh),
+    #             'access': str(refresh.access_token)
+    #         })
+    #     return Response(serializer.errors, status=status.HTTP_401_UNAUTHORIZED)
+    
+    # def put(self, request):
+    #     serializer = SubscriptionSerializer(request.user, data=request.data, partial=True)
+    #     if serializer.is_valid():
+    #         serializer.save()
+    #         return Response(serializer.data)
+    #     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 class PackageViewSet(viewsets.ModelViewSet):
