@@ -43,7 +43,6 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework_simplejwt',
     'corsheaders',
-    # 'cloudinary',
     
     # Local apps
     'core.apps.CoreConfig',
@@ -171,7 +170,8 @@ SIMPLE_JWT = {
 
 CORS_ALLOW_CREDENTIALS = True
 # CORS_ORIGIN_ALLOW_ALL = True
-CORS_ORIGIN_WHITELIST = [
+# CORS_ORIGIN_WHITELIST = [
+CORS_ALLOWED_ORIGINS = [
     "http://localhost:8080",
     "https://mutuelle-access-front.vercel.app",
 ]
