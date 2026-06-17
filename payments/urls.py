@@ -1,6 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import PaymentViewSet, PaymentPlanViewSet, PaymentView, PaymentAPIView
+from .views import PaymentViewSet, PaymentPlanViewSet, PaymentClientView, PaymentAgentView, PaymentAPIView
 
 router = DefaultRouter()
 router.register(r'payments', PaymentViewSet)
@@ -8,6 +8,7 @@ router.register(r'payment-plans', PaymentPlanViewSet)
 
 urlpatterns = [
     path('', include(router.urls)),
-    path('<str:client>/', PaymentView.as_view(), name='payment'),
+    path('<str:client>/', PaymentClientView.as_view(), name='client_payment'),
+    path('agent/<str:agent>/', PaymentAgentView.as_view(), name='agent_payment'),
     path('all/', PaymentAPIView.as_view(), name='payments'),
 ]

@@ -26,16 +26,16 @@ class CoreView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     
     def get(self, request):
-        users = User.objects.all()
+        agents = User.objects.filter(role='agent')
         clients = Client.objects.all()
         payments = Payment.objects.all()
 
-        users_data = UserSerializer(users, many=True).data
+        agents_data = UserSerializer(agents, many=True).data
         clients_data = ClientSerializer(clients, many=True).data
         payments_data = PaymentSerializer(payments, many=True).data
 
         return Response({
-            "users": users_data,
+            "agents": agents_data,
             "clients": clients_data,
             "payments": payments_data
         })

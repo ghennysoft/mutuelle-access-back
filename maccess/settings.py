@@ -169,12 +169,12 @@ SIMPLE_JWT = {
 }
 
 CORS_ALLOW_CREDENTIALS = True
-# CORS_ORIGIN_ALLOW_ALL = True
+CORS_ALLOW_ALL_ORIGINS = True
 # CORS_ORIGIN_WHITELIST = [
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:8080",
-    "https://mutuelle-access-front.vercel.app",
-]
+# CORS_ALLOWED_ORIGINS = [
+#     "http://localhost:8080",
+#     "https://mutuelle-access-front.vercel.app",
+# ]
 
 # Email configuration (à adapter selon votre fournisseur)
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'

@@ -2,6 +2,7 @@ from rest_framework import viewsets, permissions, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from .models import Payment, PaymentPlan
 from clients.models import Client
+from accounts.models import User
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from .serializers import PaymentSerializer, PaymentPlanSerializer
@@ -43,6 +44,31 @@ class PaymentView(APIView):
         payments = Payment.objects.filter(client=clientId.unique_id)
         serializer = PaymentSerializer(payments, many=True)
         return Response(serializer.data)
+
+
+class PaymentClientView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get(self, request, client):
+        clientId = Client.objects.get(id=client)
+        payments = Payment.objects.filter(client=clientId.unique_id)
+        serializer = PaymentSerializer(payments, many=True)
+        return Response(serializer.data)
+
+
+class PaymentAgentView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get(self, request, agent):
+        try:
+            user = User.objects.get(id=agent)  # ou unique_id selon ton modèle
+        except User.DoesNotExist:
+            return Response({"error": "Agent introuvable"}, status=404)
+
+        payments = Payment.objects.filter(agent=user)
+        serializer = PaymentSerializer(payments, many=True)
+        return Response(serializer.data)
+    
 
 
 class PaymentPlanViewSet(viewsets.ModelViewSet):
