@@ -17,54 +17,62 @@ class Payment(models.Model):
         ('cash', 'Espèces'),
         ('bank_transfer', 'Virement bancaire'),
         ('mobile_money', 'Mobile Money'),
-        ('credit_card', 'Carte de crédit'),
-        ('debit_card', 'Carte de débit'),
+        ('bank_card', 'Carte bancaire'),
     )
     
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     agent = models.ForeignKey(User, on_delete=models.CASCADE, related_name='added_by')
     subscription = models.ForeignKey(Subscription, on_delete=models.CASCADE, related_name='subs', blank=True, null=True)
-    reference = models.CharField(max_length=100)
-    amount = models.IntegerField(blank=True, null=True)
+    reference = models.CharField(max_length=100, unique=True)
+    amount = models.IntegerField(default=0)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='paid')
     method = models.CharField(max_length=20, choices=METHOD_CHOICES, default='cash')
-    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='client', to_field='unique_id')
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='client', to_field='client_id', blank=True, null=True)
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"Payment #{self.reference} - {self.client}"
-    
-    def save(self, *args, **kwargs):
-        if not self.reference:
-            last_payment = Payment.objects.order_by('id').last()
-            if last_payment:
-                last_id = int(last_payment.reference[2:])
-                new_id = last_id + 1
-            else:
-                new_id = 1
-            self.reference = f"PM{new_id:06d}"
-        super().save(*args, **kwargs)
+        return f"Payment #{self.reference} - {self.client} - {self.agent}"
 
 
-
-class PaymentPlan(models.Model):
-    FREQUENCY_CHOICES = (
-        ('monthly', 'Mensuel'),
-        ('quarterly', 'Trimestriel'),
-        ('semiannual', 'Semestriel'),
-        ('annual', 'Annuel'),
+class PaymentHistory(models.Model):
+    ACTION_CHOICES = (
+        ('DEPOT', 'Depôt'),
+        ('PAYMENT', 'Payment'),
     )
     
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='payment_plan')
-    frequency = models.CharField(max_length=20, choices=FREQUENCY_CHOICES)
+    agent = models.ForeignKey(User, on_delete=models.CASCADE, related_name='history')
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='agent_history', blank=True, null=True)
+    action = models.CharField(max_length=20, choices=ACTION_CHOICES)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
-    start_date = models.DateField()
-    end_date = models.DateField()
-    is_active = models.BooleanField(default=True)
+    old_solde = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    new_solde = models.DecimalField(max_digits=10, decimal_places=2)
+    reference = models.ForeignKey(Payment, on_delete=models.CASCADE, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-
+    
     def __str__(self):
-        return f"Payment Plan for {self.client}"
+        return f"{self.agent} - {self.action} - {self.created_at}"
+
+
+# class PaymentPlan(models.Model):
+#     FREQUENCY_CHOICES = (
+#         ('dayly', 'Journalière'),
+#         ('monthly', 'Mensuel'),
+#         ('annual', 'Annuel'),
+#     )
+    
+#     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+#     client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='payment_plan')
+#     frequency = models.CharField(max_length=20, choices=FREQUENCY_CHOICES)
+#     amount = models.DecimalField(max_digits=10, decimal_places=2)
+#     start_date = models.DateField()
+#     end_date = models.DateField()
+#     is_active = models.BooleanField(default=True)
+#     created_at = models.DateTimeField(auto_now_add=True)
+#     updated_at = models.DateTimeField(auto_now=True)
+
+#     def __str__(self):
+#         return f"Payment Plan for {self.client}"

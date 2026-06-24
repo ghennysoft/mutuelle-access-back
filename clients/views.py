@@ -3,8 +3,8 @@ from rest_framework import viewsets, permissions, filters
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from django.db.models import Q
-from .models import Client, ClientHistory
-from .serializers import ClientSerializer, ClientHistorySerializer
+from .models import Client
+from .serializers import ClientSerializer
 
 class ClientViewSet(viewsets.ModelViewSet):
     queryset = Client.objects.all()
@@ -38,12 +38,3 @@ class ClientViewSet(viewsets.ModelViewSet):
         
         serializer = self.get_serializer(clients, many=True)
         return Response(serializer.data)
-
-
-class ClientHistoryViewSet(viewsets.ReadOnlyModelViewSet):
-    serializer_class = ClientHistorySerializer
-    permission_classes = [permissions.IsAuthenticated]
-    
-    def get_queryset(self):
-        client_id = self.kwargs['client_pk']
-        return ClientHistory.objects.filter(client_id=client_id)

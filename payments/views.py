@@ -1,11 +1,11 @@
 from rest_framework import viewsets, permissions, filters
 from django_filters.rest_framework import DjangoFilterBackend
-from .models import Payment, PaymentPlan
+from .models import Payment, PaymentHistory
 from clients.models import Client
 from accounts.models import User
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from .serializers import PaymentSerializer, PaymentPlanSerializer
+from .serializers import PaymentSerializer, PaymentHistorySerializer
 
 class PaymentViewSet(viewsets.ModelViewSet):
     queryset = Payment.objects.all()
@@ -60,27 +60,22 @@ class PaymentAgentView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     
     def get(self, request, agent):
-        try:
-            user = User.objects.get(id=agent)  # ou unique_id selon ton modèle
-        except User.DoesNotExist:
-            return Response({"error": "Agent introuvable"}, status=404)
-
-        payments = Payment.objects.filter(agent=user)
+        payments = Payment.objects.filter(agent=agent).order_by('-created_at')
         serializer = PaymentSerializer(payments, many=True)
         return Response(serializer.data)
     
 
 
-class PaymentPlanViewSet(viewsets.ModelViewSet):
-    queryset = PaymentPlan.objects.all()
-    serializer_class = PaymentPlanSerializer
+class PaymentHistoryViewSet(viewsets.ModelViewSet):
+    queryset = PaymentHistory.objects.all()
+    serializer_class = PaymentHistorySerializer
     permission_classes = [permissions.IsAuthenticated]
     
     def get_queryset(self):
         user = self.request.user
-        if user.role in ['admin', 'manager']:
-            return PaymentPlan.objects.all()
+        if user.role in ['admin', 'staff']:
+            return PaymentHistory.objects.all()
         elif user.role == 'agent':
-            return PaymentPlan.objects.filter(client__agent=user)
+            return PaymentHistory.objects.filter(client__agent=user)
         else:
-            return PaymentPlan.objects.filter(client__user=user)
+            return PaymentHistory.objects.filter(client__user=user)

@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     'subscription.apps.SubscriptionConfig',
     'claims.apps.ClaimsConfig',
     'payments.apps.PaymentsConfig',
+    'agents.apps.AgentsConfig',
     'hospitals.apps.HospitalsConfig',
     'clients.apps.ClientsConfig',
 ]

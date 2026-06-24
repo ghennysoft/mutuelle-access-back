@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Payment, PaymentPlan
+from .models import Payment, PaymentHistory
 
 admin.site.register(Payment)
-admin.site.register(PaymentPlan)
+admin.site.register(PaymentHistory)

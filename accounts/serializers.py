@@ -12,29 +12,23 @@ class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
         token['first_name'] = user.first_name
         token['last_name'] = user.last_name
         token['email'] = user.email
-        token['phoneNumber'] = user.phone
-        token['date_of_birth'] = user.date_of_birth
-        token['address'] = user.address
-        token['gender'] = user.gender
         token['role'] = user.role
         token['profile_picture'] = user.profile_picture.url if user.profile_picture else None # Ou une url de profile_picture par défaut 
-        token['identity_card'] = user.identity_card.url if user.identity_card else None # Ou une url de identity_card par défaut 
         return token
 
 
 class UserSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=False)
-    is_agent = serializers.SerializerMethodField()
+    # is_agent = serializers.SerializerMethodField()
     
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'password', 'first_name', 
-                 'last_name', 'role', 'phoneNumber', 'address', 'date_of_birth',
-                 'gender', 'profile_picture', 'identity_card', 'is_agent', 'is_active', 'created_at', 'updated_at')
-        read_only_fields = ('created_at', 'updated_at', 'is_agent')
+        fields = ('id', 'email', 'password', 'first_name', 'last_name',
+                 'role', 'profile_picture', 'created_at', 'updated_at')
+        read_only_fields = ('created_at', 'updated_at')
 
-    def get_is_agent(self, obj):
-        return hasattr(obj, 'agent')
+    # def get_is_agent(self, obj):
+    #     return hasattr(obj, 'agent')
     
     def create(self, validated_data):
         password = validated_data.pop('password')

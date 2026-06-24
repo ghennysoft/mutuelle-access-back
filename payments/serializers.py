@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Payment, PaymentPlan
+from .models import Payment, PaymentHistory
 from accounts.serializers import UserSerializer
 from clients.models import Client
 from subscription.serializers import SubscriptionSerializer
@@ -13,7 +13,7 @@ class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
         fields = '__all__'
-        read_only_fields = ('reference', 'created_at', 'updated_at')
+        read_only_fields = ('created_at', 'updated_at')
 
     def create(self, validated_data):
         print("data: ",validated_data)
@@ -29,10 +29,10 @@ class PaymentSerializer(serializers.ModelSerializer):
         return super().create(validated_data)
 
 
-class PaymentPlanSerializer(serializers.ModelSerializer):
+class PaymentHistorySerializer(serializers.ModelSerializer):
     subscription_details = SubscriptionSerializer(source='subscription', read_only=True)
     
     class Meta:
-        model = PaymentPlan
+        model = PaymentHistory
         fields = '__all__'
         read_only_fields = ('created_at', 'updated_at')

@@ -5,8 +5,8 @@ from  django.contrib.auth import get_user_model
 
 class CustomUserAdmin(UserAdmin):
     fieldsets = (
-        (None, {'fields': ('email', 'phoneNumber', 'agent_id', 'password')}),
-        (('Personnal Info'), {'fields': ('first_name', 'last_name', 'gender', 'address', 'identity_card', 'profile_picture', 'date_of_birth')}),
+        (None, {'fields': ('email', 'password')}),
+        (('Personnal Info'), {'fields': ('first_name', 'last_name', 'profile_picture')}),
         (('Permissions'), {'fields': ('role', 'is_superuser', 'is_staff', 'is_active', 'groups', 'user_permissions')}),
         (('Importants dates'), {'fields': ('last_login', 'date_joined')}),
     )
@@ -15,11 +15,11 @@ class CustomUserAdmin(UserAdmin):
     add_fieldsets =(
         (None, {
             'classes': ('wide',),
-            'fields': ('email', 'phoneNumber', 'password'),
+            'fields': ('email', 'password'),
         }),
     ) 
-    list_display = ('email', 'first_name', 'last_name', 'agent_id', 'phoneNumber', 'is_staff')
-    search_fields = ('email', 'phoneNumber', 'first_name', 'agent_id', 'last_name')
+    list_display = ('email', 'first_name', 'last_name', 'is_staff')
+    search_fields = ('email', 'first_name', 'last_name')
     ordering = ('email',)
 
 
