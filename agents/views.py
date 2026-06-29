@@ -1,5 +1,5 @@
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import viewsets, permissions, filters
+from rest_framework import viewsets, permissions, filters, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from django.db.models import Q
@@ -47,4 +47,21 @@ class AgentView(APIView):
         agent = Agent.objects.get(user=user)
         serializer = AgentSerializer(agent)
         return Response(serializer.data)
+    
+    def patch(self, request, user, format=None):
+        try:
+            agent_instance = Agent.objects.get(pk=user) 
+        except Agent.DoesNotExist:
+            return Response({"error": "Agent introuvable"}, status=404)
+        
+        serializer = AgentSerializer(
+            instance=agent_instance, 
+            data=request.data,
+            partial=True,
+        )
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer._errors, status=status.HTTP_400_BAD_REQUEST)
+    
     
