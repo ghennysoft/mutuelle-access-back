@@ -5,6 +5,7 @@ from rest_framework.response import Response
 
 from accounts.models import User
 from clients.models import Client
+from agents.models import Agent
 from payments.models import Payment
 
 from accounts.serializers import UserSerializer
@@ -26,8 +27,9 @@ class CoreView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     
     def get(self, request):
-        agents = User.objects.filter(role='agent')
-        clients = Client.objects.all()
+        agent = Agent.objects.get(user=request.user)
+        agents = Agent.objects.all()
+        clients = Client.objects.filter(created_by=request.user)
         payments = Payment.objects.all()
 
         agents_data = UserSerializer(agents, many=True).data

@@ -14,7 +14,6 @@ class AgentSerializer(serializers.ModelSerializer):
         read_only_fields = ('created_at', 'updated_at')
 
     def create(self, validated_data):
-        print("data: ",validated_data)
         created_by = validated_data.pop('created_by', None)
         user = User.objects.get(id=created_by)
         validated_data['created_by'] = user

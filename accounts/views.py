@@ -75,7 +75,7 @@ class UserViewSet(viewsets.ModelViewSet):
         if user.role == 'admin':
             return User.objects.all()
         elif user.role == 'agent':
-            return User.objects.exclude(role='admin')
+            return User.objects.exclude(role='admin').exclude(role='manager')
         else:
             return User.objects.filter(id=user.id)
         

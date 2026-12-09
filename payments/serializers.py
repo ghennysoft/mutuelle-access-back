@@ -13,16 +13,31 @@ class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
         fields = '__all__'
-        read_only_fields = ('created_at', 'updated_at')
+        read_only_fields = (
+            'created_at', 
+            'updated_at', 
+            'charge_amount',
+            'platform_amount', 
+            'agent_commission',
+            'manager_commission',
+            'agent',
+            'manager',
+            'created_by'
+        )
 
     def create(self, validated_data):
         code = validated_data.pop('code', None)
         if code:
             try:
-                client = Client.objects.get(unique_id=code)
+                # Vérifiez si le champ sur Client est 'unique_id' ou 'client_id'
+                client = Client.objects.get(unique_id=code) 
                 validated_data['client'] = client
             except Client.DoesNotExist:
-                raise serializers.ValidationError({"code": "client avec cet ID n'existe pas."})
+                raise serializers.ValidationError({"code": "Un client avec cet ID n'existe pas."})
+        
+        # if not validated_data.get('client'):
+        #     raise serializers.ValidationError({"client": "Vous devez fournir un client ou un code client valide."})
+
         return super().create(validated_data)
 
 

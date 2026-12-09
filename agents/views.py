@@ -18,10 +18,12 @@ class AgentViewSet(viewsets.ModelViewSet):
     
     def get_queryset(self):
         user = self.request.user
-        if user.role in ['admin', 'manager', 'staff']:
+        if user.role in ['admin', 'staff']:
             return Agent.objects.all()
-        elif user.role == 'agent':
+        elif user.role == 'manager':
             return Agent.objects.filter(created_by=user)
+        else:
+            return []
         
     # Ajoutez cette méthode pour la recherche
     @action(detail=False, methods=['get'])
@@ -63,5 +65,3 @@ class AgentView(APIView):
             serializer.save()
             return Response(serializer.data, status=status.HTTP_200_OK)
         return Response(serializer._errors, status=status.HTTP_400_BAD_REQUEST)
-    
-    

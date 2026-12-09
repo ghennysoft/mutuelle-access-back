@@ -1,6 +1,7 @@
 from django.db import models
 from accounts.models import User
 from clients.models import Client
+from agents.models import Agent
 from subscription.models import Subscription
 import uuid
 
@@ -21,21 +22,42 @@ class Payment(models.Model):
     )
     
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    agent = models.ForeignKey(User, on_delete=models.CASCADE, related_name='added_by')
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='client', to_field='client_id', blank=True, null=True)
+    agent = models.ForeignKey(Agent, on_delete=models.CASCADE, related_name='added_by_agent', blank=True, null=True)
+    manager = models.ForeignKey(Agent, on_delete=models.CASCADE, related_name='payment_manager', blank=True, null=True)
     subscription = models.ForeignKey(Subscription, on_delete=models.CASCADE, related_name='subs', blank=True, null=True)
     reference = models.CharField(max_length=100, unique=True)
     
-    amount = models.IntegerField(default=0)
+    # Montants
+    amount = models.IntegerField(default=0, help_text="Montant total déposé par le client (100%)")
+    charge_amount = models.IntegerField(default=0, editable=False, help_text="Frais de prise en charge (65,00%)")
+    platform_amount = models.IntegerField(default=0, editable=False, help_text="Part plateforme (20,00%)")
+    agent_commission = models.IntegerField(default=0, editable=False, help_text="Commission agent (12,00%)")
+    manager_commission = models.IntegerField(default=0, editable=False, help_text="Commission manager (3,00%)")
     
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='paid')
     method = models.CharField(max_length=20, choices=METHOD_CHOICES, default='cash')
-    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='client', to_field='client_id', blank=True, null=True)
     created_by = models.ForeignKey(User, on_delete=models.CASCADE, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
+    def save(self, *args, **kwargs):
+        # Calcul automatique de la répartition
+        if self.amount and self.amount > 0:
+            self.charge_amount = round(self.amount * 0.65)
+            self.platform_amount = round(self.amount * 0.20)
+            self.agent_commission = round(self.amount * 0.12)
+            self.manager_commission = round(self.amount * 0.03)
+        else:
+            self.charge_amount = 0
+            self.platform_amount = 0
+            self.agent_commission = 0
+            self.manager_commission = 0
+            
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return f"Payment #{self.reference} - {self.client} - {self.agent}"
+        return f"Payment #{self.reference} - {self.amount} (Agent: {self.agent_commission})"
 
 
 class PaymentHistory(models.Model):
@@ -45,8 +67,9 @@ class PaymentHistory(models.Model):
     )
     
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    agent = models.ForeignKey(User, on_delete=models.CASCADE, related_name='history')
-    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='agent_history', blank=True, null=True)
+    agent = models.ForeignKey(User, on_delete=models.CASCADE, related_name='agent_history', blank=True, null=True)
+    manager = models.ForeignKey(User, on_delete=models.CASCADE, related_name='manager_history', blank=True, null=True)
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='client_history', blank=True, null=True)
     action = models.CharField(max_length=20, choices=ACTION_CHOICES)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     old_solde = models.DecimalField(max_digits=10, decimal_places=2, default=0)
@@ -57,24 +80,3 @@ class PaymentHistory(models.Model):
     
     def __str__(self):
         return f"{self.agent} - {self.action} - {self.created_at}"
-
-
-# class PaymentPlan(models.Model):
-#     FREQUENCY_CHOICES = (
-#         ('dayly', 'Journalière'),
-#         ('monthly', 'Mensuel'),
-#         ('annual', 'Annuel'),
-#     )
-    
-#     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-#     client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='payment_plan')
-#     frequency = models.CharField(max_length=20, choices=FREQUENCY_CHOICES)
-#     amount = models.DecimalField(max_digits=10, decimal_places=2)
-#     start_date = models.DateField()
-#     end_date = models.DateField()
-#     is_active = models.BooleanField(default=True)
-#     created_at = models.DateTimeField(auto_now_add=True)
-#     updated_at = models.DateTimeField(auto_now=True)
-
-#     def __str__(self):
-#         return f"Payment Plan for {self.client}"

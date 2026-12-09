@@ -19,6 +19,7 @@ class Agent(models.Model):
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    manager = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='agent_manager')
     agent_id = models.CharField(max_length=25, null=True, blank=True)
     email = models.EmailField(unique=True)
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=True, blank=True, related_name="owner")
