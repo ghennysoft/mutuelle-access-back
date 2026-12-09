@@ -1,5 +1,6 @@
 # Ignore les fichiers générés par l'environnement virtuel
 venv/
+.venv/
 env/
 *.pyc
 *.pyo

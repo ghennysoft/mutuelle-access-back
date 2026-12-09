@@ -8,7 +8,7 @@ router.register(r'payment-history', PaymentHistoryViewSet)
 
 urlpatterns = [
     path('', include(router.urls)),
-    path('<str:client>/', PaymentClientView.as_view(), name='client_payment'),
+    path('client/<str:client>/', PaymentClientView.as_view(), name='client_payment'),
     path('agent/<str:agent>/', PaymentAgentView.as_view(), name='agent_payment'),
     path('all/', PaymentAPIView.as_view(), name='payments'),
 ]

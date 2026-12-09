@@ -16,7 +16,6 @@ class PaymentSerializer(serializers.ModelSerializer):
         read_only_fields = ('created_at', 'updated_at')
 
     def create(self, validated_data):
-        print("data: ",validated_data)
         code = validated_data.pop('code', None)
         if code:
             try:
@@ -24,8 +23,6 @@ class PaymentSerializer(serializers.ModelSerializer):
                 validated_data['client'] = client
             except Client.DoesNotExist:
                 raise serializers.ValidationError({"code": "client avec cet ID n'existe pas."})
-        # client = User.objects.get(id=code)
-        # validated_data['code'] = client
         return super().create(validated_data)
 
 

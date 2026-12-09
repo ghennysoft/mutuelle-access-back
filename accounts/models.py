@@ -7,6 +7,7 @@ class User(AbstractUser):
     ROLE_CHOICES = (
         ('admin', 'Administrateur'),
         ('staff', 'Staff'),
+        ('manager', 'Manager'),
         ('agent', 'Agent'),
         ('client', 'Client'),
         ('user', 'User'),

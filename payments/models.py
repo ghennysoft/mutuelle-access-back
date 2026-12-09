@@ -24,14 +24,16 @@ class Payment(models.Model):
     agent = models.ForeignKey(User, on_delete=models.CASCADE, related_name='added_by')
     subscription = models.ForeignKey(Subscription, on_delete=models.CASCADE, related_name='subs', blank=True, null=True)
     reference = models.CharField(max_length=100, unique=True)
+    
     amount = models.IntegerField(default=0)
+    
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='paid')
     method = models.CharField(max_length=20, choices=METHOD_CHOICES, default='cash')
     client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='client', to_field='client_id', blank=True, null=True)
     created_by = models.ForeignKey(User, on_delete=models.CASCADE, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-
+    
     def __str__(self):
         return f"Payment #{self.reference} - {self.client} - {self.agent}"
 

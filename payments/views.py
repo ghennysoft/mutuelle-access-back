@@ -26,7 +26,6 @@ class PaymentViewSet(viewsets.ModelViewSet):
             return Payment.objects.filter(client__user=user)
 
 
-
 class PaymentAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     
@@ -51,7 +50,7 @@ class PaymentClientView(APIView):
     
     def get(self, request, client):
         clientId = Client.objects.get(id=client)
-        payments = Payment.objects.filter(client=clientId.unique_id)
+        payments = Payment.objects.filter(client=clientId.client_id)
         serializer = PaymentSerializer(payments, many=True)
         return Response(serializer.data)
 
