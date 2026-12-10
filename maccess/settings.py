@@ -172,7 +172,7 @@ SIMPLE_JWT = {
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:8080",
-    "https://mutuelle-access-front.vercel.app",
+    "https://dashboard.mutuelle-access.com",
 ]
 # CORS_ALLOW_HEADERS = [
 #     "authorization",

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import Payment, PaymentHistory
-from accounts.serializers import UserSerializer
+from agents.serializers import AgentSerializer
 from clients.models import Client
 from subscription.serializers import SubscriptionSerializer
 from clients.serializers import ClientSerializer
@@ -8,7 +8,7 @@ from clients.serializers import ClientSerializer
 class PaymentSerializer(serializers.ModelSerializer):
     subscription_details = SubscriptionSerializer(source='subscription', read_only=True)
     client_details = ClientSerializer(source='client', read_only=True)
-    agent_details = UserSerializer(source='agent', read_only=True)
+    agent_details = AgentSerializer(source='agent', read_only=True)
     
     class Meta:
         model = Payment
@@ -30,7 +30,7 @@ class PaymentSerializer(serializers.ModelSerializer):
         if code:
             try:
                 # Vérifiez si le champ sur Client est 'unique_id' ou 'client_id'
-                client = Client.objects.get(unique_id=code) 
+                client = Client.objects.get(client_id=code) 
                 validated_data['client'] = client
             except Client.DoesNotExist:
                 raise serializers.ValidationError({"code": "Un client avec cet ID n'existe pas."})

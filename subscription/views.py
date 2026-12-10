@@ -35,8 +35,7 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
         
         # Filtrage selon les permissions de l'utilisateur
         subscriptions = self.get_queryset().filter(
-            Q(first_name__icontains=query) | 
-            Q(last_name__icontains=query)
+            Q(client__first_name__icontains=query) | Q(client__last_name__icontains=query)
         )
         
         serializer = self.get_serializer(subscriptions, many=True)

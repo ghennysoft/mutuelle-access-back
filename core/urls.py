@@ -1,11 +1,7 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import CoreView
-
-# router = DefaultRouter()
-# router.register(r'core', ClaimViewSet)
+from .views import DashboardView
 
 urlpatterns = [
-    # path('', include(router.urls)),
-    path('', CoreView.as_view(), name='core'),
+    path('dashboard/', DashboardView.as_view(), name='dashboard'),
 ]
