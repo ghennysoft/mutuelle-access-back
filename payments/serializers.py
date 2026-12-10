@@ -11,7 +11,7 @@ class DepositSerializer(serializers.ModelSerializer):
     class Meta:
         model = Deposit
         fields = '__all__'
-        read_only_fields = ('old_solde', 'new_solde', 'reference', 'created_at')
+        read_only_fields = ('old_solde', 'new_solde', 'reference', 'created_at', 'initiated_by')
 
     def get_beneficiary_details(self, obj):
         a = obj.beneficiary

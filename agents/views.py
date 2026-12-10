@@ -18,12 +18,16 @@ class AgentViewSet(viewsets.ModelViewSet):
     
     def get_queryset(self):
         user = self.request.user
-        if user.role in ['admin', 'staff']:
+        if user.role in ('admin', 'staff'):
             return Agent.objects.all()
-        elif user.role == 'manager':
-            return Agent.objects.filter(created_by=user)
-        else:
-            return []
+        if user.role == 'manager':
+            # Le manager voit sa propre fiche + ses agents
+            return Agent.objects.filter(
+                Q(user=user) | Q(manager__user=user)
+            ).distinct()
+        if user.role == 'agent':
+            return Agent.objects.filter(user=user)
+        return Agent.objects.none()
         
     # Ajoutez cette méthode pour la recherche
     @action(detail=False, methods=['get'])
