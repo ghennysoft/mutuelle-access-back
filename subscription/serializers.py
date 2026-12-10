@@ -2,6 +2,7 @@ from rest_framework import serializers
 from .models import Subscription, Package
 from clients.serializers import ClientSerializer
 
+
 class SubscriptionSerializer(serializers.ModelSerializer):
     client_details = ClientSerializer(source='client', read_only=True) 
 

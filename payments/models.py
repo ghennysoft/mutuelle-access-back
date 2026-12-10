@@ -5,6 +5,32 @@ from agents.models import Agent
 from subscription.models import Subscription
 import uuid
 
+
+class Deposit(models.Model):
+    SOURCE_CHOICES = (
+        ('admin_to_manager', 'Admin → Manager'),
+        ('manager_to_agent', 'Manager → Agent'),
+    )
+
+    id           = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    source       = models.CharField(max_length=30, choices=SOURCE_CHOICES)
+    beneficiary  = models.ForeignKey(Agent, on_delete=models.CASCADE, related_name='deposits_received')
+    initiated_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='deposits_initiated')
+    amount       = models.DecimalField(max_digits=12, decimal_places=2)
+    old_solde    = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    new_solde    = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    reference    = models.CharField(max_length=50, unique=True)
+    method       = models.CharField(max_length=20, default='cash')
+    note         = models.CharField(max_length=255, blank=True)
+    created_at   = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.reference} · {self.amount} → {self.beneficiary}"
+
+    
 class Payment(models.Model):
     STATUS_CHOICES = (
         ('pending', 'En attente'),
@@ -40,21 +66,6 @@ class Payment(models.Model):
     created_by = models.ForeignKey(User, on_delete=models.CASCADE, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-
-    def save(self, *args, **kwargs):
-        # Calcul automatique de la répartition
-        if self.amount and self.amount > 0:
-            self.charge_amount = round(self.amount * 0.65)
-            self.platform_amount = round(self.amount * 0.20)
-            self.agent_commission = round(self.amount * 0.12)
-            self.manager_commission = round(self.amount * 0.03)
-        else:
-            self.charge_amount = 0
-            self.platform_amount = 0
-            self.agent_commission = 0
-            self.manager_commission = 0
-            
-        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Payment #{self.reference} - {self.amount} (Agent: {self.agent_commission})"
