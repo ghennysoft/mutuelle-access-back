@@ -56,10 +56,10 @@ class Payment(models.Model):
     
     # Montants
     amount = models.IntegerField(default=0, help_text="Montant total déposé par le client (100%)")
-    charge_amount = models.IntegerField(default=0, editable=False, help_text="Frais de prise en charge (65,00%)")
-    platform_amount = models.IntegerField(default=0, editable=False, help_text="Part plateforme (20,00%)")
-    agent_commission = models.IntegerField(default=0, editable=False, help_text="Commission agent (12,00%)")
-    manager_commission = models.IntegerField(default=0, editable=False, help_text="Commission manager (3,00%)")
+    charge_amount = models.IntegerField(default=0, help_text="Frais de prise en charge (65,00%)")
+    platform_amount = models.IntegerField(default=0, help_text="Part plateforme (20,00%)")
+    agent_commission = models.IntegerField(default=0, help_text="Commission agent (12,00%)")
+    manager_commission = models.IntegerField(default=0, help_text="Commission manager (3,00%)")
     
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='paid')
     method = models.CharField(max_length=20, choices=METHOD_CHOICES, default='cash')
