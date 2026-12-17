@@ -12,8 +12,8 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
     queryset = Subscription.objects.all()
     serializer_class = SubscriptionSerializer
     permission_classes = [permissions.IsAuthenticated]
-    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
-    filterset_fields = ['package', 'created_at', 'created_by']
+    filter_backends = [DjangoFilterBackend]
+    filterset_fields = ['package', 'created_by', 'client', 'is_active']
     # ordering_fields = ['registration_date', 'activation_date']
     search_fields = ['client__first_name', 'client__last_name', 'unique_id']
     # ordering_fields = ['registration_date', 'activation_date', 'user__first_name']
@@ -52,17 +52,17 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
         sub = self.get_object()
 
         # Vérification d'appartenance
-        u = request.user
-        if u.role in ('admin', 'staff'):
-            pass
-        elif u.role == 'agent' and sub.client.created_by_id != u.id:
-            raise PermissionDenied("Cette souscription n'est pas liée à vos clients.")
-        elif u.role == 'client' and sub.client.user_id != u.id:
-            raise PermissionDenied("Cette souscription ne vous appartient pas.")
-        elif u.role == 'manager':
-            raise PermissionDenied("Un manager ne gère pas directement les bénéficiaires.")
-        else:
-            raise PermissionDenied("Action non autorisée.")
+        # u = request.user
+        # if u.role in ('admin', 'staff'):
+        #     pass
+        # elif u.role == 'agent' and sub.client.created_by_id != u.id:
+        #     raise PermissionDenied("Cette souscription n'est pas liée à vos clients.")
+        # elif u.role == 'client' and sub.client.user_id != u.id:
+        #     raise PermissionDenied("Cette souscription ne vous appartient pas.")
+        # elif u.role == 'manager':
+        #     raise PermissionDenied("Un manager ne gère pas directement les bénéficiaires.")
+        # else:
+        #     raise PermissionDenied("Action non autorisée.")
 
         if request.method == 'GET':
             qs = sub.beneficiaries.all()

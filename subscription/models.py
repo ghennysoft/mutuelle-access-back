@@ -73,6 +73,7 @@ class SubscriptionBeneficiary(models.Model):
     )
     first_name   = models.CharField(max_length=100)
     last_name    = models.CharField(max_length=100)
+    profile_picture = models.ImageField(upload_to='beneficiaries/', null=True, blank=True)
     relationship = models.CharField(max_length=20, choices=RELATIONSHIP_CHOICES)
     date_of_birth = models.DateField(null=True, blank=True)
     gender       = models.CharField(max_length=1, choices=GENDER_CHOICES, null=True, blank=True)

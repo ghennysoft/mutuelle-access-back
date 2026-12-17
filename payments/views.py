@@ -4,6 +4,7 @@ from .models import Payment, Deposit, PaymentHistory
 from .serializers import PaymentSerializer, DepositSerializer, PaymentHistorySerializer
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
+from django_filters import rest_framework as df_filters
 
 from django.db.models import Sum, Count, Q
 from django.db.models.functions import TruncMonth
@@ -19,6 +20,8 @@ class DepositViewSet(viewsets.ModelViewSet):
     serializer_class = DepositSerializer
     permission_classes = [permissions.IsAuthenticated]
     http_method_names = ['get', 'post', 'head', 'options']
+    filter_backends = [DjangoFilterBackend]              # ← AJOUT
+    filterset_fields = ['source', 'beneficiary', 'initiated_by']  # ← AJOUT
 
     def get_queryset(self):
         u = self.request.user
@@ -62,10 +65,24 @@ class DepositViewSet(viewsets.ModelViewSet):
         serializer.save()
 
 
+# --- Filtre custom qui accepte l'UUID Client.id malgré to_field='client_id' ---
+class PaymentFilter(df_filters.FilterSet):
+    client = df_filters.UUIDFilter(field_name='client__id')   # ← lookup par UUID
+    agent  = df_filters.UUIDFilter(field_name='agent__id')
+    manager = df_filters.UUIDFilter(field_name='manager__id')
+
+    class Meta:
+        model = Payment
+        fields = ['status', 'method']
+
 class PaymentViewSet(viewsets.ModelViewSet):
-    queryset = Payment.objects.select_related('client', 'agent__user', 'manager__user', 'subscription')
+    queryset = Payment.objects.select_related(
+        'client', 'agent__user', 'manager__user', 'subscription'
+    )
     serializer_class = PaymentSerializer
     permission_classes = [permissions.IsAuthenticated]
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = PaymentFilter          # ← remplace filterset_fields
 
     def get_queryset(self):
         u = self.request.user
@@ -93,36 +110,65 @@ class PaymentViewSet(viewsets.ModelViewSet):
         m0 = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
         if u.role in ('admin', 'staff'):
-            from subscriptions.models import Package, Subscription
-            packages = Package.objects.filter(is_active=True).order_by('name')
-            packages_data = []
-            for p in packages:
-                packages_data.append({
+            from agents.models import Agent
+            from clients.models import Client
+            from subscription.models import Package, Subscription
+
+            pays = Payment.objects.all()
+            now = timezone.now()
+            m0 = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+            # 🔑 Comptage robuste
+            # Managers = agents sans manager au-dessus (racine de hiérarchie)
+            # Agents   = agents avec un manager parent
+            managers_qs = Agent.objects.filter(is_active=True, manager__isnull=True)
+            agents_qs   = Agent.objects.filter(is_active=True, manager__isnull=False)
+            clients_qs  = Client.objects.all()   # is_active peut être False par défaut, on compte tout
+
+            # Top 5 agents par collecte
+            top_agents = (
+                Payment.objects
+                .values('agent__first_name', 'agent__last_name')
+                .annotate(total=Sum('amount'), count=Count('id'))
+                .order_by('-total')[:5]
+            )
+
+            # Packages avec compteur de souscriptions
+            packages_data = [
+                {
                     "id": str(p.id),
                     "name": p.name,
                     "amount": float(p.amount),
                     "currency": p.currency,
                     "frequency": p.frequency,
                     "plafond": p.plafond,
-                    "packages": packages_data,
-                    "assurance_type": p.assurance_type.name if p.assurance_type else None,
                     "subscriptions_count": Subscription.objects.filter(package=p).count(),
-                    "active_subscriptions": Subscription.objects.filter(package=p, is_active=True).count(),
-                })
+                    "active_subscriptions": Subscription.objects.filter(
+                        package=p, is_active=True).count(),
+                }
+                for p in Package.objects.filter(is_active=True).order_by('-created_at')
+            ]
+
             return Response({
-                "solde":             me.solde if me else 0,
-                "commission_solde":  me.commission_solde if me else 0,
                 "revenue_total":     pays.aggregate(s=Sum('amount'))['s'] or 0,
                 "revenue_month":     pays.filter(created_at__gte=m0).aggregate(s=Sum('amount'))['s'] or 0,
-                "solde_total":       Agent.objects.filter(is_active=True).aggregate(s=Sum('solde'))['s'] or 0,
+                "charges_total":     pays.aggregate(s=Sum('charge_amount'))['s'] or 0,       # ← NEW
+                "charges_month":     pays.filter(created_at__gte=m0).aggregate(s=Sum('charge_amount'))['s'] or 0,  # ← NEW
+                "solde_total":       Agent.objects.aggregate(s=Sum('solde'))['s'] or 0,
                 "commissions_total": pays.aggregate(
-                    s=Sum('agent_commission') + Sum('manager_commission'))['s'] or 0,   # ← TOTAL
+                    s=Sum('agent_commission') + Sum('manager_commission'))['s'] or 0,
+                "platform_total":    pays.aggregate(s=Sum('platform_amount'))['s'] or 0,
                 "deposits_month":    Deposit.objects.filter(created_at__gte=m0)
                                         .aggregate(s=Sum('amount'))['s'] or 0,
-                "agents_count":      Agent.objects.filter(user__role='agent', is_active=True).count(),
-                "managers_count":    Agent.objects.filter(user__role='manager', is_active=True).count(),
-                "clients_count":     Client.objects.filter(is_active=True).count(),
+                "agents_count":      agents_qs.count(),
+                "managers_count":    managers_qs.count(),
+                "clients_count":     clients_qs.count(),
+                "active_clients":    clients_qs.filter(is_active=True).count(),
+                "subscriptions_count": Subscription.objects.count(),
+                "active_subscriptions": Subscription.objects.filter(is_active=True).count(),
                 "payments_month":    pays.filter(created_at__gte=m0).count(),
+                "top_agents":        list(top_agents),
+                "packages":          packages_data,
             })
 
         if u.role == 'manager':

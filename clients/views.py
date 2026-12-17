@@ -11,7 +11,7 @@ class ClientViewSet(viewsets.ModelViewSet):
     serializer_class = ClientSerializer
     permission_classes = [permissions.IsAuthenticated]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
-    filterset_fields = ['created_by', 'is_active']
+    filterset_fields = ['created_by', 'is_active', 'client_id']
     ordering_fields = ['created_at']
     search_fields = ['first_name', 'last_name', 'unique_id']
     # ordering_fields = ['registration_date', 'activation_date', 'user__first_name']
