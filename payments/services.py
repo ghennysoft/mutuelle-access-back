@@ -32,14 +32,6 @@ def _split(amount):
 @transaction.atomic
 def process_payment(*, agent_user, client, amount, subscription=None,
                     method="cash", created_by=None):
-    """
-    Paiement d'assurance par un client, effectué par un agent.
-    Effets :
-      - agent.solde  : - amount + agent_commission
-      - manager.solde: + manager_commission (si manager)
-      - Payment créé avec la répartition figée
-      - PaymentHistory(PAYMENT) créé
-    """
     from .models import Agent, Payment, PaymentHistory
 
     amount = _q(amount)
@@ -59,39 +51,35 @@ def process_payment(*, agent_user, client, amount, subscription=None,
     split = _split(amount)
     old_solde = agent.solde
 
-    # 1. On débite le montant complet, on recrédite la commission
-    agent.solde = agent.solde - amount + split["agent_commission"]
-    agent.save(update_fields=["solde", "updated_at"])
+    # ✅ On débite UNIQUEMENT le solde (dépôts)
+    agent.solde = old_solde - amount
+    # ✅ La commission va dans commission_solde
+    agent.commission_solde = agent.commission_solde + split["agent_commission"]
+    agent.save(update_fields=["solde", "commission_solde", "updated_at"])
 
-    # 2. Commission manager
+    # ✅ Commission manager séparée
     manager = agent.manager
     if manager:
-        manager.solde = manager.solde + split["manager_commission"]
-        manager.save(update_fields=["solde", "updated_at"])
+        manager.commission_solde = manager.commission_solde + split["manager_commission"]
+        manager.save(update_fields=["commission_solde", "updated_at"])
 
-    # 3. Payment
     payment = Payment.objects.create(
-        reference=created_by and _gen_ref("PM") or _gen_ref("PM"),
-        client=client,
-        agent=agent,
-        manager=manager,
-        subscription=subscription,
-        amount=amount,
-        method=method,
-        status="paid",
+        reference=_gen_ref("PM"),
+        client=client, agent=agent, manager=manager,
+        subscription=subscription, amount=amount,
+        method=method, status="paid",
         created_by=created_by or agent_user,
         **split,
     )
 
-    # 4. Ledger
     PaymentHistory.objects.create(
         agent=agent_user,
         manager=manager.user if manager else None,
         client=client,
         action="PAYMENT",
         amount=amount,
-        old_solde=old_solde,
-        new_solde=agent.solde,
+        old_solde=old_solde,      # solde avant débit
+        new_solde=agent.solde,    # solde après débit
         reference=payment,
     )
     return payment

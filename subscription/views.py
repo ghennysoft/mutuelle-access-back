@@ -4,8 +4,9 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from django.db.models import Q
 from rest_framework.views import APIView
-from .models import Subscription, Package
-from .serializers import SubscriptionSerializer, PackageSerializer
+from rest_framework.exceptions import PermissionDenied
+from .models import Subscription, Package, SubscriptionBeneficiary
+from .serializers import SubscriptionBeneficiarySerializer, SubscriptionSerializer, PackageSerializer
 
 class SubscriptionViewSet(viewsets.ModelViewSet):
     queryset = Subscription.objects.all()
@@ -41,6 +42,60 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(subscriptions, many=True)
         return Response(serializer.data)
 
+    @action(detail=True, methods=['get', 'post'], url_path='beneficiaries')
+    def beneficiaries(self, request, pk=None):
+        """
+        GET  → liste les bénéficiaires de la souscription
+        POST → ajoute un bénéficiaire
+        Autorisé : admin/staff, agent propriétaire du client, client propriétaire
+        """
+        sub = self.get_object()
+
+        # Vérification d'appartenance
+        u = request.user
+        if u.role in ('admin', 'staff'):
+            pass
+        elif u.role == 'agent' and sub.client.created_by_id != u.id:
+            raise PermissionDenied("Cette souscription n'est pas liée à vos clients.")
+        elif u.role == 'client' and sub.client.user_id != u.id:
+            raise PermissionDenied("Cette souscription ne vous appartient pas.")
+        elif u.role == 'manager':
+            raise PermissionDenied("Un manager ne gère pas directement les bénéficiaires.")
+        else:
+            raise PermissionDenied("Action non autorisée.")
+
+        if request.method == 'GET':
+            qs = sub.beneficiaries.all()
+            return Response(SubscriptionBeneficiarySerializer(qs, many=True).data)
+
+        # POST
+        s = SubscriptionBeneficiarySerializer(
+            data=request.data,
+            context={'subscription_id': sub.id},
+        )
+        s.is_valid(raise_exception=True)
+        s.save()
+        return Response(s.data, status=201)
+
+
+class SubscriptionBeneficiaryViewSet(viewsets.ModelViewSet):
+    queryset = SubscriptionBeneficiary.objects.all()
+    serializer_class = SubscriptionBeneficiarySerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        u = self.request.user
+        if u.role in ('admin', 'staff'):
+            return self.queryset
+        if u.role == 'agent':
+            return self.queryset.filter(subscription__client__created_by=u)
+        if u.role == 'client':
+            return self.queryset.filter(subscription__client__user=u)
+        return SubscriptionBeneficiary.objects.none()
+
+    def perform_destroy(self, instance):
+        instance.is_active = False
+        instance.save()
 
 class SubscriptionView(APIView):
     permission_classes = [permissions.IsAuthenticated]

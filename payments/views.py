@@ -2,14 +2,16 @@ from rest_framework import viewsets, permissions
 from rest_framework.exceptions import PermissionDenied
 from .models import Payment, Deposit, PaymentHistory
 from .serializers import PaymentSerializer, DepositSerializer, PaymentHistorySerializer
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework import filters
 
 from django.db.models import Sum, Count, Q
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.exceptions import PermissionDenied
 from datetime import datetime
+from django.db.models.functions import TruncDay, TruncWeek, TruncMonth, TruncYear
 
 
 class DepositViewSet(viewsets.ModelViewSet):
@@ -91,8 +93,25 @@ class PaymentViewSet(viewsets.ModelViewSet):
         m0 = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
         if u.role in ('admin', 'staff'):
-            pays = Payment.objects.all()
+            from subscriptions.models import Package, Subscription
+            packages = Package.objects.filter(is_active=True).order_by('name')
+            packages_data = []
+            for p in packages:
+                packages_data.append({
+                    "id": str(p.id),
+                    "name": p.name,
+                    "amount": float(p.amount),
+                    "currency": p.currency,
+                    "frequency": p.frequency,
+                    "plafond": p.plafond,
+                    "packages": packages_data,
+                    "assurance_type": p.assurance_type.name if p.assurance_type else None,
+                    "subscriptions_count": Subscription.objects.filter(package=p).count(),
+                    "active_subscriptions": Subscription.objects.filter(package=p, is_active=True).count(),
+                })
             return Response({
+                "solde":             me.solde if me else 0,
+                "commission_solde":  me.commission_solde if me else 0,
                 "revenue_total":     pays.aggregate(s=Sum('amount'))['s'] or 0,
                 "revenue_month":     pays.filter(created_at__gte=m0).aggregate(s=Sum('amount'))['s'] or 0,
                 "solde_total":       Agent.objects.filter(is_active=True).aggregate(s=Sum('solde'))['s'] or 0,
@@ -112,6 +131,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
             dep  = Deposit.objects.filter(initiated_by=u)
             return Response({
                 "solde":             me.solde if me else 0,
+                "commission_solde":  me.commission_solde if me else 0,
                 "revenue_month":     pays.filter(created_at__gte=m0).aggregate(s=Sum('amount'))['s'] or 0,
                 "commissions_total": pays.aggregate(s=Sum('manager_commission'))['s'] or 0,   # ← TOTAL
                 "deposits_month":    dep.filter(created_at__gte=m0).aggregate(s=Sum('amount'))['s'] or 0,
@@ -303,17 +323,141 @@ class PaymentViewSet(viewsets.ModelViewSet):
     #     return Response(out)
     
 
-
 class PaymentHistoryViewSet(viewsets.ModelViewSet):
-    queryset = PaymentHistory.objects.all()
+    queryset = PaymentHistory.objects.select_related(
+        'agent', 'manager', 'client', 'reference'
+    )
     serializer_class = PaymentHistorySerializer
     permission_classes = [permissions.IsAuthenticated]
-    
+    filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
+    filterset_fields = ['action', 'agent', 'manager', 'client']
+    ordering_fields = ['created_at']
+
     def get_queryset(self):
-        user = self.request.user
-        if user.role in ['admin', 'staff']:
-            return PaymentHistory.objects.all()
-        elif user.role == 'agent':
-            return PaymentHistory.objects.filter(client__agent=user)
-        else:
-            return PaymentHistory.objects.filter(client__user=user)
+        u = self.request.user
+        if u.role in ('admin', 'staff'):
+            return self.queryset
+        if u.role == 'manager':
+            return self.queryset.filter(Q(manager=u) | Q(agent=u))
+        if u.role == 'agent':
+            return self.queryset.filter(agent=u)
+        # client
+        return self.queryset.filter(client__user=u)
+
+
+def _empty_total():
+    return {"deposits": 0.0, "deposit_count": 0,
+            "collections": 0.0, "payment_count": 0, "commissions": 0.0}
+
+@action(detail=False, methods=['get'], url_path='history-summary')
+def history_summary(self, request):
+    """
+    Retourne une série temporelle groupée par `period` avec :
+      - totals par bloc (deposits, collections, commissions, counts)
+      - grand_total global
+    Périodes : day (défaut), week, month, year, all
+    """
+    period = request.query_params.get('period', 'day')
+    if period not in ('day', 'week', 'month', 'year', 'all'):
+        return Response({"detail": "Période invalide."}, status=400)
+
+    u = request.user
+
+    # --- Scope par rôle ---
+    if u.role in ('admin', 'staff'):
+        pays = Payment.objects.all()
+        deps = Deposit.objects.all()
+    elif u.role == 'manager':
+        pays = Payment.objects.filter(manager__user=u)
+        deps = Deposit.objects.filter(initiated_by=u)
+    elif u.role == 'agent':
+        pays = Payment.objects.filter(agent__user=u)
+        deps = Deposit.objects.filter(beneficiary__user=u)
+    elif u.role == 'client':
+        pays = Payment.objects.filter(client__user=u)
+        deps = Deposit.objects.none()
+    else:
+        return Response({"series": [], "grand_total": _empty_total()})
+
+    # --- Totaux globaux (toujours calculés) ---
+    gp = pays.aggregate(
+        collections=Sum('amount'),
+        commissions=Sum('agent_commission') + Sum('manager_commission'),
+        count=Count('id'),
+    )
+    gd = deps.aggregate(deposits=Sum('amount'), count=Count('id'))
+
+    grand_total = {
+        "deposits":      float(gd['deposits'] or 0),
+        "deposit_count": gd['count'] or 0,
+        "collections":   float(gp['collections'] or 0),
+        "payment_count": gp['count'] or 0,
+        "commissions":   float(gp['commissions'] or 0),
+    }
+
+    # --- Cas spécial : "all" ---
+    if period == 'all':
+        return Response({
+            "period": period,
+            "series": [{
+                "period_start":  None,
+                "period_label":  "Tout",
+                "totals":        grand_total,
+            }],
+            "grand_total": grand_total,
+        })
+
+    # --- Groupement ---
+    trunc = {
+        'day': TruncDay, 'week': TruncWeek,
+        'month': TruncMonth, 'year': TruncYear,
+    }[period]
+
+    pays_g = list(
+        pays.annotate(p=trunc('created_at')).values('p')
+            .annotate(
+                collections=Sum('amount'),
+                commissions=Sum('agent_commission') + Sum('manager_commission'),
+                count=Count('id'),
+            ).order_by('p')
+    )
+    deps_g = list(
+        deps.annotate(p=trunc('created_at')).values('p')
+            .annotate(deposits=Sum('amount'), count=Count('id'))
+            .order_by('p')
+    )
+
+    merged = {}
+    for row in pays_g:
+        k = row['p']
+        merged.setdefault(k, _empty_total())
+        merged[k]['collections']   = float(row['collections'] or 0)
+        merged[k]['commissions']   = float(row['commissions'] or 0)
+        merged[k]['payment_count'] = row['count']
+
+    for row in deps_g:
+        k = row['p']
+        merged.setdefault(k, _empty_total())
+        merged[k]['deposits']      = float(row['deposits'] or 0)
+        merged[k]['deposit_count'] = row['count']
+
+    def label(dt):
+        if period == 'day':   return dt.strftime('%d %b %Y')
+        if period == 'week':  return f"Semaine du {dt.strftime('%d %b %Y')}"
+        if period == 'month': return dt.strftime('%B %Y')
+        if period == 'year':  return dt.strftime('%Y')
+
+    series = [
+        {
+            "period_start": k.isoformat(),
+            "period_label": label(k),
+            "totals":       merged[k],
+        }
+        for k in sorted(merged.keys())
+    ]
+
+    return Response({
+        "period": period,
+        "series": series,
+        "grand_total": grand_total,
+    })
